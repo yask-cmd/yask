@@ -1,0 +1,187 @@
+--========================
+-- ILHA BELA HUB 2026
+-- ESP + AIMBOT + TP
+--========================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+local LP = Players.LocalPlayer
+
+--========================
+-- CONFIG
+--========================
+getgenv().ESP_BOX = false
+getgenv().ESP_SKELETON = false
+getgenv().AIMBOT = false
+getgenv().FOV_RADIUS = 120
+
+--========================
+-- UI BASE
+--========================
+local gui = Instance.new("ScreenGui", LP.PlayerGui)
+gui.Name = "IlhaBelaHub"
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 420, 0, 340)
+main.Position = UDim2.new(0.5,0,0.5,0)
+main.AnchorPoint = Vector2.new(0.5,0.5)
+main.BackgroundColor3 = Color3.fromRGB(20,20,20)
+main.Active, main.Draggable = true, true
+Instance.new("UICorner", main).CornerRadius = UDim.new(0,16)
+
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1,0,0,40)
+title.Text = "🌴 ILHA BELA HUB"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextColor3 = Color3.new(1,1,1)
+title.BackgroundTransparency = 1
+
+--========================
+-- FUNÇÃO BOTÃO
+--========================
+local function toggleButton(text, posY, callback)
+    local b = Instance.new("TextButton", main)
+    b.Size = UDim2.new(0.9,0,0,36)
+    b.Position = UDim2.new(0.05,0,0,posY)
+    b.Text = text .. " : OFF"
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 14
+    b.TextColor3 = Color3.new(1,1,1)
+    b.BackgroundColor3 = Color3.fromRGB(120,0,0)
+    Instance.new("UICorner", b)
+
+    local state = false
+    b.MouseButton1Click:Connect(function()
+        state = not state
+        b.Text = text .. (state and " : ON" or " : OFF")
+        b.BackgroundColor3 = state and Color3.fromRGB(0,140,0) or Color3.fromRGB(120,0,0)
+        callback(state)
+    end)
+end
+
+--========================
+-- BOTÕES
+--========================
+toggleButton("ESP BOX", 50, function(v)
+    getgenv().ESP_BOX = v
+end)
+
+toggleButton("ESP SKELETON", 95, function(v)
+    getgenv().ESP_SKELETON = v
+end)
+
+toggleButton("AIMBOT", 140, function(v)
+    getgenv().AIMBOT = v
+end)
+
+toggleButton("TP CASA", 185, function()
+    if LP.Character and workspace:FindFirstChild("Casa") then
+        LP.Character.HumanoidRootPart.CFrame = workspace.Casa.CFrame + Vector3.new(0,3,0)
+    end
+end)
+
+toggleButton("TP HOSPITAL", 230, function()
+    if LP.Character and workspace:FindFirstChild("Hospital") then
+        LP.Character.HumanoidRootPart.CFrame = workspace.Hospital.CFrame + Vector3.new(0,3,0)
+    end
+end)
+
+--========================
+-- FOV CIRCLE
+--========================
+local fov = Drawing.new("Circle")
+fov.Filled = false
+fov.Thickness = 2
+fov.Color = Color3.fromRGB(0,255,0)
+
+RunService.RenderStepped:Connect(function()
+    fov.Visible = getgenv().AIMBOT
+    fov.Radius = getgenv().FOV_RADIUS
+    fov.Position = UIS:GetMouseLocation()
+end)
+
+--========================
+-- AIMBOT (SÓ ATIRANDO)
+--========================
+local function getTarget()
+    local closest, dist = nil, math.huge
+    for _,plr in pairs(Players:GetPlayers()) do
+        if plr ~= LP and plr.Character and plr.Character:FindFirstChild("Head") then
+            local pos, vis = Camera:WorldToViewportPoint(plr.Character.Head.Position)
+            if vis then
+                local d = (Vector2.new(pos.X,pos.Y) - UIS:GetMouseLocation()).Magnitude
+                if d < dist and d < getgenv().FOV_RADIUS then
+                    closest, dist = plr, d
+                end
+            end
+        end
+    end
+    return closest
+end
+
+UIS.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 and getgenv().AIMBOT then
+        local t = getTarget()
+        if t then
+            Camera.CFrame = CFrame.new(Camera.CFrame.Position, t.Character.Head.Position)
+        end
+    end
+end)
+
+--========================
+-- ESP BOX + SKELETON
+--========================
+local drawings = {}
+
+local bones = {
+ {"Head","UpperTorso"},{"UpperTorso","LowerTorso"},
+ {"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},
+ {"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},
+ {"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},
+ {"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"}
+}
+
+RunService.RenderStepped:Connect(function()
+    for _,plr in pairs(Players:GetPlayers()) do
+        if plr ~= LP and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local hrp = plr.Character.HumanoidRootPart
+            local pos,vis = Camera:WorldToViewportPoint(hrp.Position)
+            drawings[plr] = drawings[plr] or {}
+
+            if vis then
+                -- BOX
+                if getgenv().ESP_BOX then
+                    drawings[plr].box = drawings[plr].box or Drawing.new("Square")
+                    local b = drawings[plr].box
+                    b.Size = Vector2.new(35,55)
+                    b.Position = Vector2.new(pos.X-17,pos.Y-27)
+                    b.Color = Color3.fromRGB(255,255,255)
+                    b.Visible = true
+                elseif drawings[plr].box then
+                    drawings[plr].box.Visible = false
+                end
+
+                -- SKELETON
+                if getgenv().ESP_SKELETON then
+                    drawings[plr].bones = drawings[plr].bones or {}
+                    for i,v in pairs(bones) do
+                        local p1,p2 = plr.Character:FindFirstChild(v[1]), plr.Character:FindFirstChild(v[2])
+                        if p1 and p2 then
+                            local a,_ = Camera:WorldToViewportPoint(p1.Position)
+                            local c,_ = Camera:WorldToViewportPoint(p2.Position)
+                            drawings[plr].bones[i] = drawings[plr].bones[i] or Drawing.new("Line")
+                            local l = drawings[plr].bones[i]
+                            l.From = Vector2.new(a.X,a.Y)
+                            l.To = Vector2.new(c.X,c.Y)
+                            l.Color = Color3.fromRGB(0,255,0)
+                            l.Visible = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
